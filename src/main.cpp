@@ -3567,7 +3567,7 @@ namespace online {
                 auto& best = picks.front();
                 bool json = !best.data.empty() && best.data[0] == '{';
                 auto path = dir / fmt::format("{}{}", levelId, json ? ".gdr.json" : ".gdr");
-                        (void)asp::fs::createDirAll(dir);
+                (void)asp::fs::createDirAll(dir);
                 (void)asp::fs::remove(dir / fmt::format("{}.gdr", levelId));
                 (void)asp::fs::remove(dir / fmt::format("{}.gdr.json", levelId));
                 (void)file::writeBinarySafe(path, ByteSpan(best.data));
@@ -3786,7 +3786,7 @@ namespace online {
                 return;
             }
             bool json = !data.empty() && data[0] == '{';
-                (void)asp::fs::createDirAll(dir);
+            (void)asp::fs::createDirAll(dir);
             (void)asp::fs::remove(dir / fmt::format("{}.gdr", levelId));
             (void)asp::fs::remove(dir / fmt::format("{}.gdr.json", levelId));
             (void)file::writeBinarySafe(dir / fmt::format("{}{}", levelId, json ? ".gdr.json" : ".gdr"), ByteSpan(data));
@@ -5218,7 +5218,7 @@ namespace online {
                         Mod::get()->setSavedValue(key, badList.empty() ? src.substr(0, nl) : badList + "|" + src.substr(0, nl));
                     }
                     Mod::get()->setSavedValue(fmt::format("macro-src-{}", lid), std::string());
-                                (void)asp::fs::remove(macroDir() / fmt::format("{}.gdr", lid));
+                    (void)asp::fs::remove(macroDir() / fmt::format("{}.gdr", lid));
                     (void)asp::fs::remove(macroDir() / fmt::format("{}.gdr.json", lid));
                     say("autoplay: the macro {} died twice at step {} ({:.0f}% into it): it's dropped, looking for another one", autoplay.fromMacro, reached,
                         100.0 * reached / std::max(1, autoplay.macroEnd));
@@ -5282,7 +5282,7 @@ namespace online {
                     auto badList = Mod::get()->getSavedValue<std::string>(key, "");
                     Mod::get()->setSavedValue(key, badList.empty() ? src.substr(0, nl) : badList + "|" + src.substr(0, nl));
                     Mod::get()->setSavedValue(fmt::format("macro-src-{}", lid), std::string());
-                                (void)asp::fs::remove(macroDir() / fmt::format("{}.gdr", lid));
+                    (void)asp::fs::remove(macroDir() / fmt::format("{}.gdr", lid));
                     (void)asp::fs::remove(macroDir() / fmt::format("{}.gdr.json", lid));
                     say("autoplay: the macro keeps dying at step {} ({:.0f}% into it): trying another Hyperbolus macro (this one is kept in case it's the best)",
                         reached, 100.0 * reached / std::max(1, autoplay.macroEnd));
