@@ -41,7 +41,8 @@
 #include <cmath>
 #include <complex>
 #include <deque>
-#include <filesystem>
+#include <asp/fs/fs.hpp>
+#include <asp/time/Duration.hpp>
 #include <cstring>
 #include <optional>
 #include <functional>
@@ -638,9 +639,8 @@ namespace {
         }
 
         bool copied = geode::utils::clipboard::write(text);
-        std::error_code ec;
-        std::filesystem::create_directories(mod->getSaveDir(), ec);
-        std::ofstream(mod->getSaveDir() / "console-export.txt", std::ios::trunc) << text;
+        (void)asp::fs::createDirAll(mod->getSaveDir());
+        (void)file::writeStringSafe(mod->getSaveDir() / "console-export.txt", text);
         say("console {} ({} lines) + saved to console-export.txt", copied ? "copied to clipboard" : "NOT copied", exportLines.size());
     }
 
@@ -775,7 +775,7 @@ namespace {
         ghost->m_wasJumpBuffered = real->m_wasJumpBuffered;
         ghost->m_stateJumpBuffered = real->m_stateJumpBuffered;
         ghost->m_stateRingJump = real->m_stateRingJump;
-        ghost->m_stateRingJump2 = real->m_stateRingJump2;
+        ghost->m_statePreJump = real->m_statePreJump;
         ghost->m_wasRobotJump = real->m_wasRobotJump;
         ghost->m_touchedRing = real->m_touchedRing;
         ghost->m_touchedPad = real->m_touchedPad;
@@ -798,9 +798,9 @@ namespace {
         ghost->m_isGoingLeft = real->m_isGoingLeft;
         ghost->m_isSideways = real->m_isSideways;
         ghost->m_reverseSync = real->m_reverseSync;
-        ghost->m_reverseRelated = real->m_reverseRelated;
+        ghost->m_reverseCooldown = real->m_reverseCooldown;
         ghost->m_maybeReverseSpeed = real->m_maybeReverseSpeed;
-        ghost->m_maybeReverseAcceleration = real->m_maybeReverseAcceleration;
+        ghost->m_reverseSyncStep = real->m_reverseSyncStep;
         ghost->m_speedMultiplier = real->m_speedMultiplier;
         ghost->m_gravity = real->m_gravity;
         ghost->m_yStart = real->m_yStart;
@@ -817,35 +817,35 @@ namespace {
         ghost->m_fallSpeed = real->m_fallSpeed;
         ghost->m_yVelocityBeforeSlope = real->m_yVelocityBeforeSlope;
         ghost->m_yVelocityRelated = real->m_yVelocityRelated;
-        ghost->m_yVelocityRelated3 = real->m_yVelocityRelated3;
+        ghost->m_diagonalYStep = real->m_diagonalYStep;
         ghost->m_groundYVelocity = real->m_groundYVelocity;
         ghost->m_accelerationOrSpeed = real->m_accelerationOrSpeed;
         ghost->m_isAccelerating = real->m_isAccelerating;
-        ghost->m_maybeIsFalling = real->m_maybeIsFalling;
-        ghost->m_isOnGround2 = real->m_isOnGround2;
-        ghost->m_isOnGround3 = real->m_isOnGround3;
-        ghost->m_isOnGround4 = real->m_isOnGround4;
+        ghost->m_hasStartedFalling = real->m_hasStartedFalling;
+        ghost->m_touchingGround = real->m_touchingGround;
+        ghost->m_landedSinceFlip = real->m_landedSinceFlip;
+        ghost->m_wasTouchingGround = real->m_wasTouchingGround;
         ghost->m_stateOnGround = real->m_stateOnGround;
         ghost->m_lastLandTime = real->m_lastLandTime;
         ghost->m_lastJumpTime = real->m_lastJumpTime;
         ghost->m_lastFlipTime = real->m_lastFlipTime;
         ghost->m_lastSpiderFlipTime = real->m_lastSpiderFlipTime;
         ghost->m_lastGroundedPos = real->m_lastGroundedPos;
-        ghost->m_blackOrbRelated = real->m_blackOrbRelated;
-        ghost->m_padRingRelated = real->m_padRingRelated;
-        ghost->m_ringJumpRelated = real->m_ringJumpRelated;
+        ghost->m_lastSlopeSnapOffset = real->m_lastSlopeSnapOffset;
+        ghost->m_ringJumpedSincePress = real->m_ringJumpedSincePress;
+        ghost->m_usedRingThisStep = real->m_usedRingThisStep;
 
         // slopes
         ghost->m_isOnSlope = real->m_isOnSlope;
         ghost->m_wasOnSlope = real->m_wasOnSlope;
         ghost->m_slopeVelocity = real->m_slopeVelocity;
-        ghost->m_maybeUpsideDownSlope = real->m_maybeUpsideDownSlope;
+        ghost->m_slopeResnapped = real->m_slopeResnapped;
         ghost->m_currentSlope = real->m_currentSlope;
         ghost->m_currentSlope2 = real->m_currentSlope2;
         ghost->m_currentPotentialSlope = real->m_currentPotentialSlope;
         ghost->m_isCollidingWithSlope = real->m_isCollidingWithSlope;
         ghost->m_collidingWithSlopeId = real->m_collidingWithSlopeId;
-        ghost->m_slopeFlipGravityRelated = real->m_slopeFlipGravityRelated;
+        ghost->m_slopeIsDownhill = real->m_slopeIsDownhill;
         ghost->m_slopeAngle = real->m_slopeAngle;
         ghost->m_slopeAngleRadians = real->m_slopeAngleRadians;
         ghost->m_slopeRotation = real->m_slopeRotation;
@@ -886,13 +886,11 @@ namespace {
         ghost->m_affectedByForces = real->m_affectedByForces;
         ghost->m_stateBoostX = real->m_stateBoostX;
         ghost->m_stateBoostY = real->m_stateBoostY;
-        ghost->m_stateNoStickX = real->m_stateNoStickX;
-        ghost->m_stateNoStickY = real->m_stateNoStickY;
         ghost->m_stateHitHead = real->m_stateHitHead;
         ghost->m_stateFlipGravity = real->m_stateFlipGravity;
         ghost->m_stateNoAutoJump = real->m_stateNoAutoJump;
         ghost->m_stateScale = real->m_stateScale;
-        ghost->m_maybeStateForce2 = real->m_maybeStateForce2;
+        ghost->m_stateNoWallPush = real->m_stateNoWallPush;
     }
 
     int tickCount = 0;
@@ -1931,7 +1929,7 @@ namespace {
 
     // v3.0 test 27: the level index's objects near a hidden player that GD didn't give it this step
     void injectOffscreen(PlayLayer* layer, PlayerObject* ghost, float dt) {
-        static gd::vector<GameObject*> extra;
+        static std::vector<GameObject*> extra;
         extra.clear();
         auto pos = ghost->getPosition();
         int b = static_cast<int>(std::floor(pos.x / 64.f));
@@ -2372,7 +2370,7 @@ namespace online {
             while (true) {
                 if (Mod::get()->getSettingValue<bool>("online-players")) {
                     auto res = web::WebRequest()
-                        .timeout(std::chrono::seconds(10))
+                        .timeout(asp::Duration::fromSecs(10))
                         .userAgent("ClickBeforeFrames")
                         .header("Content-Type", "application/json")
                         .bodyString(body)
@@ -2566,7 +2564,7 @@ namespace online {
         return st(4);
     }
 
-    std::filesystem::path autoplayFile() {
+    asp::fs::Path autoplayFile() {
         return Mod::get()->getSaveDir() / "autoplay" / (autoplay.saveKey + ".txt");
     }
 
@@ -2601,20 +2599,20 @@ namespace online {
         if (autoplay.saveKey.empty() || (autoplay.knownUntil <= 0 && buf.autoDangers.empty())) {
             return;
         }
-        std::error_code ec;
-        std::filesystem::create_directories(autoplayFile().parent_path(), ec);
-        std::ofstream out(autoplayFile(), std::ios::trunc);
-        out << "cbf-autoplay 1 " << autoplay.levelHash << ' ' << st(240) << '\n';
-        out << autoplay.knownUntil << ' ' << (autoplay.knowsWholeLevel ? 1 : 0) << '\n';
+        (void)asp::fs::createDirAll(Mod::get()->getSaveDir() / "autoplay");
+        std::string out;
+        out += fmt::format("cbf-autoplay 1 {} {}\n", autoplay.levelHash, st(240));
+        out += fmt::format("{} {}\n", autoplay.knownUntil, autoplay.knowsWholeLevel ? 1 : 0);
         for (auto const& [t, down] : autoplay.known) {
-            out << "f " << t << ' ' << (down ? 1 : 0) << '\n';
+            out += fmt::format("f {} {}\n", t, down ? 1 : 0);
         }
         for (auto const& pt : autoplay.knownTrail) {
-            out << "p " << pt.x << ' ' << pt.y << '\n';
+            out += fmt::format("p {} {}\n", pt.x, pt.y);
         }
         for (auto const& d : buf.autoDangers) {
-            out << "d " << d.origin.x << ' ' << d.origin.y << ' ' << d.size.width << ' ' << d.size.height << '\n';
+            out += fmt::format("d {} {} {} {}\n", d.origin.x, d.origin.y, d.size.width, d.size.height);
         }
+        (void)file::writeStringSafe(autoplayFile(), out);
     }
 
     void drawTrail() {
@@ -2742,7 +2740,7 @@ namespace online {
         }
     };
 
-    std::filesystem::path macroDir() {
+    asp::fs::Path macroDir() {
         return Mod::get()->getConfigDir() / "macros";
     }
 
@@ -2760,10 +2758,18 @@ namespace online {
     };
 
     std::optional<Macro> parseMacro(std::vector<uint8_t> const& data, std::string const& fileName, std::string& why);
-    std::optional<Macro> readMacro(std::filesystem::path const& path, std::string& why) {
-        std::ifstream f(path, std::ios::binary);
-        std::vector<uint8_t> data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-        return parseMacro(data, path.filename().string(), why);
+    std::optional<Macro> readMacro(asp::fs::PathView path, std::string& why) {
+        auto res = asp::fs::read(path);
+        if (res.isErr()) {
+            why = "couldn't read the file";
+            return std::nullopt;
+        }
+        std::string fileName;
+        if (auto name = path.filename()) {
+            fileName = name->string();
+        }
+        auto data = std::move(res).unwrap();
+        return parseMacro(data, fileName, why);
     }
 
     std::optional<Macro> parseMacro(std::vector<uint8_t> const& data, std::string const& fileName, std::string& why) {
@@ -2939,22 +2945,33 @@ namespace online {
             return;
         }
         int id = layer->m_level->m_levelID.value();
-        std::error_code ec;
-        std::filesystem::create_directories(macroDir(), ec);
+        (void)asp::fs::createDirAll(macroDir());
         std::optional<Macro> found;
         std::string why;
-        for (auto const& e : std::filesystem::directory_iterator(macroDir(), ec)) {
-            auto name = e.path().filename().string();
+        if (auto dir = asp::fs::iterDir(macroDir()); dir.isOk()) {
+            auto iter = std::move(dir).unwrap();
+            for (auto entry : iter) {
+            if (entry.isErr()) {
+                continue;
+            }
+            auto e = std::move(entry).unwrap();
+            std::string name;
+            if (auto n = e.path.filename()) {
+                name = n->string();
+            }
             if (name.find(".best.") != std::string::npos) {
                 continue;  // v3.1.1: the best one kept aside while others are tried
             }
             bool named = id > 0 && name.rfind(std::to_string(id) + ".", 0) == 0;
-            auto ext = e.path().extension().string();
-            if (!e.is_regular_file() || (ext != ".gdr" && ext != ".json")) {
+            std::string ext;
+            if (auto x = e.path.extension()) {  // extension() returns the part after the dot, without it
+                ext = std::string(*x);
+            }
+            if (!e.isFile() || (ext != "gdr" && ext != "json")) {
                 continue;
             }
             std::string err;
-            auto m = readMacro(e.path(), err);
+            auto m = readMacro(e.path.view(), err);
             if (!m) {
                 if (named) {
                     why = fmt::format("{}: {}", name, err);
@@ -2964,6 +2981,7 @@ namespace online {
             if (named || (id > 0 && m->levelId == id)) {
                 found = std::move(m);
                 break;
+            }
             }
         }
         if (!found) {
@@ -3298,7 +3316,7 @@ namespace online {
 
     // the page's data: <script data-page="app" type="application/json">{...}</script>
     std::optional<matjson::Value> hyperbolusPage(std::string const& url) {
-        auto res = web::WebRequest().timeout(std::chrono::seconds(20)).userAgent("ClickBeforeFrames").getSync(url);
+        auto res = web::WebRequest().timeout(asp::Duration::fromSecs(20)).userAgent("ClickBeforeFrames").getSync(url);
         if (!res.ok()) {
             return std::nullopt;
         }
@@ -3326,7 +3344,7 @@ namespace online {
         }
         onlineMacroTried.insert(levelId);
         say("autoplay: looking for a macro of this level on Hyperbolus, MacroDash and Astral...");
-        std::filesystem::path dir = macroDir();
+        asp::fs::Path dir = macroDir();
         std::string levelName;
         if (auto* pl = GameManager::get()->m_playLayer; pl && pl->m_level && pl->m_level->m_levelID.value() == levelId) {
             levelName = pl->m_level->m_levelName;
@@ -3342,7 +3360,7 @@ namespace online {
             for (int page = 1; page <= std::min(last, 8); ++page) {
                 // test 71: Hyperbolus's own API (the level page's data before)
                 std::optional<matjson::Value> data;
-                auto api = web::WebRequest().timeout(std::chrono::seconds(20)).userAgent("ClickBeforeFrames")
+                auto api = web::WebRequest().timeout(asp::Duration::fromSecs(20)).userAgent("ClickBeforeFrames")
                     .getSync(fmt::format("https://hyperbolus.net/api/macros?level_id={}&format=gdr&page={}", levelId, page));
                 if (api.ok()) {
                     if (auto j = api.json(); j.isOk()) {
@@ -3403,7 +3421,7 @@ namespace online {
                 };
                 std::string want = norm(levelName);
                 std::string base = "https://raw.githubusercontent.com/downupstudio/macrodash/main/";
-                auto idx = web::WebRequest().timeout(std::chrono::seconds(15)).userAgent("ClickBeforeFrames").getSync(base + "macros-data.js");
+                auto idx = web::WebRequest().timeout(asp::Duration::fromSecs(15)).userAgent("ClickBeforeFrames").getSync(base + "macros-data.js");
                 if (idx.ok() && !want.empty()) {
                     std::string js = idx.string().unwrapOr("");
                     auto field = [](std::string const& chunk, std::string const& key) -> std::string {
@@ -3442,7 +3460,7 @@ namespace online {
                         q += fmt::format("%{:02X}", c);
                     }
                 }
-                auto res = web::WebRequest().timeout(std::chrono::seconds(15)).userAgent("ClickBeforeFrames")
+                auto res = web::WebRequest().timeout(asp::Duration::fromSecs(15)).userAgent("ClickBeforeFrames")
                     .getSync(fmt::format("https://astral-api.gwddos.workers.dev/api/macros?page=1&limit=50&search={}", q));
                 if (res.ok()) {
                     if (auto j = res.json(); j.isOk() && j.unwrap()["macros"].isArray()) {
@@ -3497,7 +3515,7 @@ namespace online {
                     ++skippedBad;
                     continue;
                 }
-                auto file = web::WebRequest().timeout(std::chrono::seconds(60)).userAgent("ClickBeforeFrames").followRedirects(true).getSync(o.url);
+                auto file = web::WebRequest().timeout(asp::Duration::fromSecs(60)).userAgent("ClickBeforeFrames").followRedirects(true).getSync(o.url);
                 if (!file.ok()) {
                     continue;
                 }
@@ -3549,10 +3567,9 @@ namespace online {
                 auto& best = picks.front();
                 bool json = !best.data.empty() && best.data[0] == '{';
                 auto path = dir / fmt::format("{}{}", levelId, json ? ".gdr.json" : ".gdr");
-                std::error_code ec;
-                std::filesystem::create_directories(dir, ec);
-                std::filesystem::remove(dir / fmt::format("{}.gdr", levelId), ec);
-                std::filesystem::remove(dir / fmt::format("{}.gdr.json", levelId), ec);
+                        (void)asp::fs::createDirAll(dir);
+                (void)asp::fs::remove(dir / fmt::format("{}.gdr", levelId));
+                (void)asp::fs::remove(dir / fmt::format("{}.gdr.json", levelId));
                 (void)file::writeBinarySafe(path, ByteSpan(best.data));
                 if (best.m.author.empty()) {
                     best.m.author = best.o.author;
@@ -3605,7 +3622,7 @@ namespace online {
     std::vector<MacroChoice> listMacroChoices(int levelId, std::string const& levelName, std::string const& print, int myTps) {
         std::vector<MacroChoice> out;
         auto get = [](std::string const& url) {
-            return web::WebRequest().timeout(std::chrono::seconds(15)).userAgent("ClickBeforeFrames").followRedirects(true).getSync(url);
+            return web::WebRequest().timeout(asp::Duration::fromSecs(15)).userAgent("ClickBeforeFrames").followRedirects(true).getSync(url);
         };
         // the global brain
         if (!std::string_view(online::URL).empty() && !print.empty()) {
@@ -3744,10 +3761,10 @@ namespace online {
             return;
         }
         say("autoplay: downloading {} from {}...", c.o.file, c.o.source);
-        std::filesystem::path dir = macroDir();
+        asp::fs::Path dir = macroDir();
         OnlineMacro o = c.o;
         std::thread([levelId, o, dir] {
-            auto file = web::WebRequest().timeout(std::chrono::seconds(60)).userAgent("ClickBeforeFrames").followRedirects(true).getSync(o.url);
+            auto file = web::WebRequest().timeout(asp::Duration::fromSecs(60)).userAgent("ClickBeforeFrames").followRedirects(true).getSync(o.url);
             if (!file.ok()) {
                 queueInMainThread([o] { say("autoplay: couldn't download {} from {}", o.file, o.source); });
                 return;
@@ -3769,10 +3786,9 @@ namespace online {
                 return;
             }
             bool json = !data.empty() && data[0] == '{';
-            std::error_code ec;
-            std::filesystem::create_directories(dir, ec);
-            std::filesystem::remove(dir / fmt::format("{}.gdr", levelId), ec);
-            std::filesystem::remove(dir / fmt::format("{}.gdr.json", levelId), ec);
+                (void)asp::fs::createDirAll(dir);
+            (void)asp::fs::remove(dir / fmt::format("{}.gdr", levelId));
+            (void)asp::fs::remove(dir / fmt::format("{}.gdr.json", levelId));
             (void)file::writeBinarySafe(dir / fmt::format("{}{}", levelId, json ? ".gdr.json" : ".gdr"), ByteSpan(data));
             std::string credit = fmt::format("{} by {} ({}, GD {:.4f})", o.file, o.author.empty() ? m->author : o.author, o.source, m->gameVersion);
             Macro got = std::move(*m);
@@ -3806,7 +3822,7 @@ namespace online {
         }
         bool autoTps = Mod::get()->getSettingValue<bool>("macro-auto-tps");
         std::thread([levelId, print, tps, skip, forceTps, autoTps] {
-            auto res = web::WebRequest().timeout(std::chrono::seconds(15)).userAgent("ClickBeforeFrames")
+            auto res = web::WebRequest().timeout(asp::Duration::fromSecs(15)).userAgent("ClickBeforeFrames")
                 .getSync(fmt::format("{}/api/runs?level={}&hash={}&tps={}{}", online::URL, levelId, print, tps, skip.empty() ? "" : "&skip=" + skip));
             std::optional<Macro> got;
             int confirms = 0, replays = 0, fails = 0;
@@ -3944,7 +3960,11 @@ namespace online {
         if (autoplay.saveKey.empty()) {
             return;
         }
-        std::ifstream in(autoplayFile());
+        std::string savedText;
+        if (auto res = file::readString(autoplayFile()); res.isOk()) {
+            savedText = std::move(res).unwrap();
+        }
+        std::istringstream in(savedText);
         std::string magic;
         int version = 0, rate = 0;
         size_t hash = 0;
@@ -4098,7 +4118,7 @@ namespace online {
     ProgState prog;
     Ref<GJGameLevel> lastViewedLevel;  // the level whose page was opened last (for the window, outside a level)
 
-    std::filesystem::path progDir() {
+    asp::fs::Path progDir() {
         return Mod::get()->getSaveDir() / "progression";
     }
 
@@ -4147,10 +4167,14 @@ namespace online {
         if (key.empty()) {
             return;
         }
-        std::ifstream in(progDir() / (key + ".txt"));
+        std::string savedProgress;
+        if (auto res = file::readString(progDir() / (key + ".txt")); res.isOk()) {
+            savedProgress = std::move(res).unwrap();
+        }
+        std::istringstream in(savedProgress);
         if (in) {
             std::stringstream text;
-            text << in.rdbuf();
+            text << savedProgress;
             forecast::Memory saved;
             if (forecast::deserialize(text.str(), saved)) {
                 prog.memory = saved;
@@ -4165,12 +4189,8 @@ namespace online {
         if (prog.key.empty()) {
             return;
         }
-        std::error_code ec;
-        std::filesystem::create_directories(progDir(), ec);
-        std::ofstream out(progDir() / (prog.key + ".txt"), std::ios::trunc);
-        if (out) {
-            out << forecast::serialize(prog.memory);
-        }
+        (void)asp::fs::createDirAll(progDir());
+        (void)file::writeStringSafe(progDir() / (prog.key + ".txt"), forecast::serialize(prog.memory));
     }
 
     std::string progPercent(float p) {
@@ -4381,10 +4401,9 @@ namespace online {
 
     // forget this level's progression: the target, the checkpoints, the attempts and the practiced runs
     void progReset(GJGameLevel* level) {
-        std::error_code ec;
         progLoad(level);
         if (!prog.key.empty()) {
-            std::filesystem::remove(progDir() / (prog.key + ".txt"), ec);
+            (void)asp::fs::remove(progDir() / (prog.key + ".txt"));
         }
         prog.memory = progFresh(level);
         progStopAttempt();  // the attempt in progress doesn't count either
@@ -4931,7 +4950,7 @@ namespace online {
         autoplay.brainReported = true;
         std::string body = fmt::format(R"({{"id":"{}","key":"{}","ok":{}}})", online::id(), autoplay.brainKey, ok ? "true" : "false");
         std::thread([body] {
-            (void)web::WebRequest().timeout(std::chrono::seconds(15)).userAgent("ClickBeforeFrames").header("Content-Type", "application/json")
+            (void)web::WebRequest().timeout(asp::Duration::fromSecs(15)).userAgent("ClickBeforeFrames").header("Content-Type", "application/json")
                 .bodyString(body).postSync(std::string(online::URL) + "/api/runs/result");
         }).detach();
     }
@@ -4966,7 +4985,7 @@ namespace online {
         size_t n = autoplay.runFlips.size();
         size_t pos = autoplay.runFixes.size();
         std::thread([body, n, pos] {
-            auto res = web::WebRequest().timeout(std::chrono::seconds(20)).userAgent("ClickBeforeFrames").header("Content-Type", "application/json")
+            auto res = web::WebRequest().timeout(asp::Duration::fromSecs(20)).userAgent("ClickBeforeFrames").header("Content-Type", "application/json")
                 .bodyString(body).postSync(std::string(online::URL) + "/api/runs");
             bool confirmed = res.ok() && res.string().unwrapOr("").find("\"confirmed\":true") != std::string::npos;
             queueInMainThread([ok = res.ok(), confirmed, n, pos] {
@@ -5049,13 +5068,12 @@ namespace online {
         if (reached <= bestReach) {
             return;
         }
-        std::error_code ec;
         for (auto ext : { ".gdr", ".gdr.json" }) {
             auto from = macroDir() / fmt::format("{}{}", lid, ext);
-            if (std::filesystem::exists(from, ec)) {
-                std::filesystem::remove(macroDir() / fmt::format("{}.best.gdr", lid), ec);
-                std::filesystem::remove(macroDir() / fmt::format("{}.best.gdr.json", lid), ec);
-                std::filesystem::copy_file(from, macroDir() / fmt::format("{}.best{}", lid, ext), ec);
+            if (asp::fs::exists(from)) {
+                (void)asp::fs::remove(macroDir() / fmt::format("{}.best.gdr", lid));
+                (void)asp::fs::remove(macroDir() / fmt::format("{}.best.gdr.json", lid));
+                (void)asp::fs::copy(from, macroDir() / fmt::format("{}.best{}", lid, ext));
             }
         }
         Mod::get()->setSavedValue(key, fmt::format("{}\n{}", reached, src));
@@ -5068,13 +5086,11 @@ namespace online {
         if (nl == std::string::npos) {
             return;
         }
-        std::error_code ec;
         bool back = false;
         for (auto ext : { ".gdr", ".gdr.json" }) {
             auto from = macroDir() / fmt::format("{}.best{}", lid, ext);
-            if (std::filesystem::exists(from, ec)) {
-                std::filesystem::rename(from, macroDir() / fmt::format("{}{}", lid, ext), ec);
-                back = !ec;
+            if (asp::fs::exists(from)) {
+                back = asp::fs::rename(from, macroDir() / fmt::format("{}{}", lid, ext)).isOk();
             }
         }
         if (!back) {
@@ -5202,9 +5218,8 @@ namespace online {
                         Mod::get()->setSavedValue(key, badList.empty() ? src.substr(0, nl) : badList + "|" + src.substr(0, nl));
                     }
                     Mod::get()->setSavedValue(fmt::format("macro-src-{}", lid), std::string());
-                    std::error_code ec;
-                    std::filesystem::remove(macroDir() / fmt::format("{}.gdr", lid), ec);
-                    std::filesystem::remove(macroDir() / fmt::format("{}.gdr.json", lid), ec);
+                                (void)asp::fs::remove(macroDir() / fmt::format("{}.gdr", lid));
+                    (void)asp::fs::remove(macroDir() / fmt::format("{}.gdr.json", lid));
                     say("autoplay: the macro {} died twice at step {} ({:.0f}% into it): it's dropped, looking for another one", autoplay.fromMacro, reached,
                         100.0 * reached / std::max(1, autoplay.macroEnd));
                     autoplay.macro.clear();
@@ -5267,9 +5282,8 @@ namespace online {
                     auto badList = Mod::get()->getSavedValue<std::string>(key, "");
                     Mod::get()->setSavedValue(key, badList.empty() ? src.substr(0, nl) : badList + "|" + src.substr(0, nl));
                     Mod::get()->setSavedValue(fmt::format("macro-src-{}", lid), std::string());
-                    std::error_code ec;
-                    std::filesystem::remove(macroDir() / fmt::format("{}.gdr", lid), ec);
-                    std::filesystem::remove(macroDir() / fmt::format("{}.gdr.json", lid), ec);
+                                (void)asp::fs::remove(macroDir() / fmt::format("{}.gdr", lid));
+                    (void)asp::fs::remove(macroDir() / fmt::format("{}.gdr.json", lid));
                     say("autoplay: the macro keeps dying at step {} ({:.0f}% into it): trying another Hyperbolus macro (this one is kept in case it's the best)",
                         reached, 100.0 * reached / std::max(1, autoplay.macroEnd));
                     autoplay.macro.clear();
@@ -8462,10 +8476,9 @@ class AutoplayMenu : public geode::Popup {
             return;
         }
         int id = layer->m_level->m_levelID.value();
-        std::error_code ec;
         int removed = 0;
         for (auto const& name : { fmt::format("{}.gdr", id), fmt::format("{}.gdr.json", id), fmt::format("{}.json", id) }) {
-            if (std::filesystem::remove(macroDir() / name, ec)) {
+            if (asp::fs::remove(macroDir() / name).isOk()) {
                 ++removed;
             }
         }
@@ -8475,8 +8488,8 @@ class AutoplayMenu : public geode::Popup {
         Mod::get()->setSavedValue(fmt::format("macro-best-{}", id), std::string());
         Mod::get()->setSavedValue(fmt::format("macro-final-{}", id), false);
         Mod::get()->setSavedValue(fmt::format("macro-pick-{}", id), std::string());  // alpha.31
-        std::filesystem::remove(macroDir() / fmt::format("{}.best.gdr", id), ec);
-        std::filesystem::remove(macroDir() / fmt::format("{}.best.gdr.json", id), ec);
+        (void)asp::fs::remove(macroDir() / fmt::format("{}.best.gdr", id));
+        (void)asp::fs::remove(macroDir() / fmt::format("{}.best.gdr.json", id));
         say("autoplay: {} for this level: looking again (brain, then Hyperbolus)",
             removed ? "the macro is forgotten" : "no macro file named after this level (one with another name stays: delete it in the Macros folder)");
         // v3.1.1: right away (alpha.2 kept playing the macro it had loaded)
@@ -8496,8 +8509,7 @@ class AutoplayMenu : public geode::Popup {
 
     // test 67: where to put a level's GDR macro
     void onMacros(CCObject*) {
-        std::error_code ec;
-        std::filesystem::create_directories(macroDir(), ec);
+        (void)asp::fs::createDirAll(macroDir());
         file::openFolder(macroDir());
     }
 
@@ -8541,8 +8553,7 @@ class AutoplayMenu : public geode::Popup {
         if (!playing) {
             autoplayKey(layer);
         }
-        std::error_code ec;
-        bool removed = !autoplay.saveKey.empty() && std::filesystem::remove(autoplayFile(), ec);
+        bool removed = !autoplay.saveKey.empty() && asp::fs::remove(autoplayFile()).isOk();
         if (playing) {
             autoplay.known.clear();
             autoplay.knownTrail.clear();
@@ -8787,7 +8798,7 @@ class $modify(BufPlayLayer, PlayLayer) {
         buf.appliedInput = false;
     }
 
-    bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
+    bool init(GJGameLevel* level, bool dontCreateObjects) {
         // v2.99.6: the last level was replaced without being quit (seen with Versus, which
         // opens levels on its own). Its nodes are already freed, and the new level can even
         // be created at the same address, so `buf.owner == this` matched during loading and
@@ -8796,7 +8807,7 @@ class $modify(BufPlayLayer, PlayLayer) {
         if (buf.owner) {
             forgetLeftLevel();
         }
-        if (!PlayLayer::init(level, useReplay, dontCreateObjects)) {
+        if (!PlayLayer::init(level, dontCreateObjects)) {
             return false;
         }
         dropGhosts();
@@ -9023,7 +9034,7 @@ class $modify(BufEffectGameObject, EffectGameObject) {
         (void)self.setHookPriority("EffectGameObject::triggerObject", HOOK_PRIORITY);
     }
 
-    void triggerObject(GJBaseGameLayer* layer, int uniqueID, gd::vector<int> const* remapKeys) {
+    void triggerObject(GJBaseGameLayer* layer, int uniqueID, std::vector<int> const* remapKeys) {
         if (buf.simulating) {
             return;
         }
@@ -9424,7 +9435,7 @@ namespace {
             };
             if (url.empty()) {
                 auto res = web::WebRequest()
-                    .timeout(std::chrono::seconds(15))
+                    .timeout(asp::Duration::fromSecs(15))
                     .userAgent("ClickBeforeFrames")
                     .header("Accept", "application/vnd.github+json")
                     .getSync(RELEASE_API);
@@ -9441,7 +9452,7 @@ namespace {
                 return fail("The latest release has no .geode file yet.");
             }
             auto file = web::WebRequest()
-                .timeout(std::chrono::seconds(120))
+                .timeout(asp::Duration::fromSecs(120))
                 .userAgent("ClickBeforeFrames")
                 .followRedirects(true)
                 .getSync(url);
@@ -9505,7 +9516,7 @@ namespace {
         std::thread([] {
             // test 90: the version uploaded on the CBF site's admin page comes first (GitHub otherwise)
             if (!std::string_view(online::URL).empty()) {
-                auto site = web::WebRequest().timeout(std::chrono::seconds(10)).userAgent("ClickBeforeFrames")
+                auto site = web::WebRequest().timeout(asp::Duration::fromSecs(10)).userAgent("ClickBeforeFrames")
                     .getSync(std::string(online::URL) + "/api/latest");
                 if (site.ok()) {
                     if (auto j = site.json(); j.isOk()) {
@@ -9537,7 +9548,7 @@ namespace {
                 }
             }
             auto res = web::WebRequest()
-                .timeout(std::chrono::seconds(10))
+                .timeout(asp::Duration::fromSecs(10))
                 .userAgent("ClickBeforeFrames")
                 .header("Accept", "application/vnd.github+json")
                 .getSync(RELEASE_API);
@@ -9560,7 +9571,7 @@ namespace {
             if (latest.isErr()) {
                 // a release named something else: the version inside its .geode decides
                 auto file = web::WebRequest()
-                    .timeout(std::chrono::seconds(60))
+                    .timeout(asp::Duration::fromSecs(60))
                     .userAgent("ClickBeforeFrames")
                     .followRedirects(true)
                     .getSync(url);
@@ -9782,12 +9793,12 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
         return GJBaseGameLayer::canBeActivatedByPlayer(player, object);
     }
 
-    void collisionCheckObjects(PlayerObject* player, gd::vector<GameObject*>* objects, int objectCount, float dt) {
+    void collisionCheckObjects(PlayerObject* player, std::vector<GameObject*>* objects, int objectCount, float dt) {
         if (!buf.simulating) {
             GJBaseGameLayer::collisionCheckObjects(player, objects, objectCount, dt);
             return;
         }
-        static gd::vector<GameObject*> relevant;
+        static std::vector<GameObject*> relevant;
         relevant.clear();
         if (static_cast<int>(relevant.capacity()) < objectCount) {
             relevant.reserve(objectCount);
@@ -10018,7 +10029,7 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
     // Toggle orbs, orbs / pads / collectibles with groups, item and counter triggers could
     // otherwise toggle or spawn groups and change item counters for real (once per
     // prediction run, many times a click), which broke triggers in some levels.
-    void toggleGroupTriggered(int group, bool activate, gd::vector<int> const& remapKeys, int triggerID, int controlID) {
+    void toggleGroupTriggered(int group, bool activate, std::vector<int> const& remapKeys, int triggerID, int controlID) {
         if (buf.simulating) {
             // v2.75: a toggle orb that switches a group off: the ghost stops colliding with
             // that group for the rest of this prediction (the real objects aren't touched)
@@ -10031,7 +10042,7 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
         GJBaseGameLayer::toggleGroupTriggered(group, activate, remapKeys, triggerID, controlID);
     }
 
-    void spawnGroup(int group, bool ordered, double delay, gd::vector<int> const& remapKeys, int triggerID, int controlID) {
+    void spawnGroup(int group, bool ordered, double delay, std::vector<int> const& remapKeys, int triggerID, int controlID) {
         if (buf.simulating) {
             return;
         }
@@ -10071,7 +10082,7 @@ class $modify(BufBaseGameLayer, GJBaseGameLayer) {
         GJBaseGameLayer::activateItemEditTrigger(object);
     }
 
-    void activateItemCompareTrigger(ItemTriggerGameObject* object, gd::vector<int> const& remapKeys) {
+    void activateItemCompareTrigger(ItemTriggerGameObject* object, std::vector<int> const& remapKeys) {
         if (buf.simulating) {
             return;
         }
